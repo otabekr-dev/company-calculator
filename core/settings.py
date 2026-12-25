@@ -46,8 +46,10 @@ INSTALLED_APPS = [
     'rest_framework',
 
     #local apps
-    'apps.company',
+
     'apps.user',
+    'apps.reports',
+    'apps.products',
 ]
 
 MIDDLEWARE = [
