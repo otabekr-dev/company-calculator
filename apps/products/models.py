@@ -28,7 +28,7 @@ class Product(models.Model):
         ]
 
     def __str__(self):
-        return f"{self.name} ({self.get_unit_display()})"
+        return f"{self.id}.{self.name} ({self.get_unit_display()})"
 
 
 class Batch(models.Model):
@@ -67,7 +67,7 @@ class Batch(models.Model):
         super().save(*args, **kwargs)
 
     def __str__(self):
-        return f"{self.product.name}: {self.quantity}"
+        return f"{self.id}.{self.product.name}: {self.quantity}"
 
 
 class SoldRecord(models.Model):
@@ -91,4 +91,4 @@ class SoldRecord(models.Model):
         ]
 
     def __str__(self):
-        return f"{self.get_kind_display()}: {self.quantity}"
+        return f"{self.id}.{self.get_kind_display()}:{self.batch.product.name} {self.quantity}"
