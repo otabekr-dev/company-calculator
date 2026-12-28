@@ -6,7 +6,7 @@ from drf_spectacular.views import SpectacularAPIView, SpectacularRedocView, Spec
 
 urlpatterns = [
     path('admin/', admin.site.urls),
-    path('api/', include('apps.user.urls')),
+    path('api/auth/', include('apps.user.urls')),
     path("api/", include("apps.products.urls")),
     path("api/reports/", include("apps.reports.urls")),
     path("api/catalog/", include("apps.catalog.urls")),    

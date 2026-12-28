@@ -2,6 +2,7 @@ import uuid
 from decimal import Decimal, ROUND_HALF_UP
 
 from django.conf import settings
+from django.utils import timezone
 from django.core.validators import MinValueValidator
 from django.db import models
 from django.db.models import Q
@@ -86,6 +87,7 @@ class SoldRecord(models.Model):
     )
     kind = models.CharField(max_length=10, choices=Kind.choices, default=Kind.SOLD)
     action_id = models.UUIDField(default=uuid.uuid4, db_index=True)
+    sold_date = models.DateField(default=timezone.localdate)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

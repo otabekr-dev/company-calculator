@@ -86,8 +86,8 @@ def sales_report(user, period, day=None, product_ids=None):
     totals = (
         SoldRecord.objects.filter(
             batch__product__in=products,
-            created_at__date__gte=start,
-            created_at__date__lte=end,
+            sold_date__gte=start,
+            sold_date__lte=end,
         )
         .values("batch__product_id", "kind")
         .annotate(
