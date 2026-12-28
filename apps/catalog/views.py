@@ -1,3 +1,62 @@
-from django.shortcuts import render
+from decimal import Decimal
 
-# Create your views here.
+from django.db.models import DecimalField, F, Prefetch, Q, Sum, Value
+from django.db.models.functions import Coalesce
+from django.utils import timezone
+from rest_framework.filters import SearchFilter
+from rest_framework.generics import ListAPIView, RetrieveAPIView
+from rest_framework.pagination import PageNumberPagination
+from rest_framework.permissions import AllowAny
+
+from apps.products.models import Product, Batch
+
+from .serializers import CatalogSerializer
+
+def public_products():
+    today = timezone.localdate()
+    used = Coalesce(
+        Sum('records__quantity'),
+        Value(Decimal('0')),
+        output_field=DecimalField(max_digits=14, decimal_places=3),
+    )
+
+    batches = (
+        Batch.objects.filter(Q(expiry_date__isnull=True) | Q(expiry_date__gte=today))
+        .annotate(used=used)
+        .filter(quantity__gt=F('used'))
+        .order_by('expiry_date', 'created_at', 'id')
+    )
+
+    return (
+        Product.objects.filter(
+            is_published=True,
+            owner__is_active=True,
+            owner__is_approved=True,
+            owner__supplier_profile__contact_phone__gt='',
+        )
+        .select_related('owner__supplier_profile')
+        .prefetch_related(Prefetch('batches', queryset=batches, to_attr='open_batches'))
+        .order_by('name','id')
+    )
+
+class CatalogPagination(PageNumberPagination):
+    page_size = 20
+
+class CatalogListView(ListAPIView):
+    serializer_class = CatalogSerializer
+    permission_classes = [AllowAny]
+    authentication_classes = []
+    pagination_class = CatalogPagination
+    filter_backends = [SearchFilter]
+    search_fields = ['name', 'description', 'owner__supplier_profile__business_name']
+
+    def get_queryset(self):
+        return public_products()
+
+class CatalogDetailView(RetrieveAPIView):
+    serializer_class = CatalogSerializer
+    permission_classes = [AllowAny]
+    authentication_classes = []
+
+    def get_queryset(self):
+        return public_products()

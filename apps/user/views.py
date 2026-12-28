@@ -4,11 +4,11 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework_simplejwt.authentication import JWTAuthentication
 from django.contrib.auth import get_user_model
 from drf_spectacular.utils import extend_schema
-from rest_framework.generics import CreateAPIView
+from rest_framework.generics import CreateAPIView, RetrieveUpdateAPIView 
 from rest_framework.permissions import AllowAny
-from .serializers import RegisterSerializer
 
-from .serializers import RegisterSerializer, MeSerializer
+from .models import SupplierProfile
+from .serializers import RegisterSerializer, MeSerializer, SupplierProfileSerializer
 
 User = get_user_model()
 
@@ -27,3 +27,13 @@ class RegisterAPIView(CreateAPIView):
     serializer_class = RegisterSerializer
     permission_classes = [AllowAny]
     authentication_classes = []
+
+
+class SupplierProfileView(RetrieveUpdateAPIView):
+    serializer_class = SupplierProfileSerializer
+    permission_classes = [IsAuthenticated]
+    http_method_names = ["get", "patch", "head", "options"]
+
+    def get_object(self):
+        profile, _ = SupplierProfile.objects.get_or_create(user=self.request.user)
+        return profile

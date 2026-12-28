@@ -50,6 +50,7 @@ INSTALLED_APPS = [
     'apps.user',
     'apps.reports',
     'apps.products',
+    'apps.catalog',
 ]
 
 MIDDLEWARE = [
@@ -157,3 +158,6 @@ SIMPLE_JWT = {
     "ACCESS_TOKEN_LIFETIME": timedelta(minutes=5),
     "REFRESH_TOKEN_LIFETIME": timedelta(days=1),
 }
+
+MEDIA_URL = "/media/"
+MEDIA_ROOT = BASE_DIR / "media"

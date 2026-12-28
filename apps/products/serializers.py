@@ -25,10 +25,15 @@ class ProductSerializer(serializers.ModelSerializer):
     class Meta:
         model = Product
         fields = [
-            'id', 'name',
-            'unit', 'unit_display', 'created_at'
+            "id", "name", "unit", "unit_display", "description",
+            "image", "is_published", "created_at",
         ]
         read_only_fields = ['id', 'created_at']
+
+        def validate_image(self, value):
+            if value and value.size > 5 * 1024 * 1024:
+                raise serializers.ValidationError("Фото должно быть не больше 5 МБ")
+            return value
 
     def validate_name(self, value):
         user = self.context['request'].user

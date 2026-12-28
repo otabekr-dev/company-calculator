@@ -20,6 +20,9 @@ class Product(models.Model):
     )
     name = models.CharField(max_length=200)
     unit = models.CharField(max_length=10, choices=Unit.choices, default=Unit.PIECE)
+    description = models.TextField(blank=True)
+    image = models.ImageField(upload_to="products/", blank=True)
+    is_published = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
