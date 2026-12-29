@@ -11,9 +11,9 @@ from .views import (
 
 urlpatterns = [
     path('products/', ProductListCreateView.as_view(), name='product-list'),
-    path('products/<int:pk>/', ProductDetailView.as_view(), name='products-detail'),
+    path('products/<int:pk>/', ProductDetailView.as_view(), name='product-detail'),
     path('batches/', BatchListCreateView.as_view(), name='batch-list'),
-    path('batches/<int:pk>/', BatchDetailView.as_view(), name='batches-list'),
+    path('batches/<int:pk>/', BatchDetailView.as_view(), name='batch-detail'),
     path("sold/", MarkSoldView.as_view(), name="mark-sold"),
     path("sold/<uuid:action_id>/", UndoView.as_view(), name="undo")
 ]
