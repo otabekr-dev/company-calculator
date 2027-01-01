@@ -43,6 +43,34 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+  bot:
+    build: .
+    command: python manage.py runbot
+    restart: unless-stopped
+    volumes:
+      - .:/app
+    env_file:
+      - .env
+    environment:
+      db_host: db
+      db_port: "5432"
+      REDIS_URL: redis://redis:6379/1
+    depends_on:
+        - web
 
+  worker:
+    build: .
+    command: python manage.py runworker
+    restart: unless-stopped
+    volumes:
+      - .:/app
+    env_file:
+      - .env
+    environment:
+      db_host: db
+      db_port: "5432"
+      REDIS_URL: redis://redis:6379/1
+    depends_on:
+      - web
 volumes:
   postgres:

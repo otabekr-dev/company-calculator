@@ -33,7 +33,7 @@ function logout() {
 
 async function api(url, method = 'GET', body, retry = true) {
   const headers = {};
-  const open = url.startsWith('/api/catalog') || url.endsWith('/register/') || url.includes('/token/');
+  const open = url.startsWith('/api/catalog') || url === '/api/orders/' || url.endsWith('/register/') || url.includes('/token/');
   if (!open && store.access) headers.Authorization = 'Bearer ' + store.access;
   let payload = body;
   if (body && !(body instanceof FormData)) {
@@ -99,15 +99,21 @@ function modal(html) {
 async function catalog() {
   app.innerHTML = `<h1>Товары поставщиков</h1><form class="row"><label>Поиск<input name="q" placeholder="Например, шампунь"></label><button>Найти</button></form><div class="grid"></div><p class="row"></p>`;
   const grid = app.querySelector('.grid'), more = app.querySelector('p');
+  const found = {};
+  grid.onclick = e => {
+    const id = e.target.dataset.order;
+    if (id) orderForm(found[id]);
+  };
   async function load(page, q) {
     const data = await api(`/api/catalog/?page=${page}&search=${encodeURIComponent(q)}`);
     if (page === 1) grid.innerHTML = data.count ? '' : '<p>Ничего не найдено. Попробуйте другое слово.</p>';
     for (const p of data.results) {
+      found[p.id] = p;
       const s = p.supplier, tg = s.telegram_username.replace('@', '');
       grid.insertAdjacentHTML('beforeend', `<article class="card">${p.image ? `<img src="${esc(p.image)}" alt="${esc(p.name)}">` : ''}
         <h3>${esc(p.name)}</h3><p class="muted">${esc(p.description)}</p>
         ${p.price ? `<span class="tag">${money(p.price)}</span> за ${esc(p.unit.toLowerCase())}` : ''}
-        <p>${esc(p.availability)}</p><p><b>${esc(s.business_name)}</b><br><span class="muted">${esc(s.address)}</span><br>
+        <p>${esc(p.availability)}</p>${p.price ? `<button data-order="${p.id}">Заказать</button>` : ''}<p><b>${esc(s.business_name)}</b><br><span class="muted">${esc(s.address)}</span><br>
         <a href="tel:${esc(s.contact_phone)}">Позвонить ${esc(s.contact_phone)}</a>
         ${tg ? `<br><a href="https://t.me/${encodeURIComponent(tg)}" target="_blank" rel="noopener">Написать в Telegram</a>` : ''}</p></article>`);
     }
@@ -270,6 +276,7 @@ async function profile() {
   };
   form.oninput = preview;
   preview();
+  telegramBlock().catch(e => toast(e.message, true));
   app.querySelector('.del').onclick = logout;
   onSubmit(form, async f => {
     await api('/api/auth/profile/', 'PATCH', Object.fromEntries(f));
@@ -277,14 +284,65 @@ async function profile() {
   });
 }
 
-const pages = {catalog, login, register, products, reports, profile};
+function orderForm(p) {
+  const d = modal(`<form><h3>Заказ: ${esc(p.name)}</h3><p class="muted">${money(p.price)} за ${esc(p.unit.toLowerCase())}. Поставщик свяжется с вами.</p>${field('Количество', 'quantity', 'number', '1', 'required step="0.001" min="0.001"')}${field('Ваше имя', 'customer_name', 'text', '', 'required')}${field('Ваш телефон', 'customer_phone', 'tel', '+998', 'required')}${field('Ваш Telegram (без @, если есть)', 'customer_telegram')}${field('Адрес доставки (если нужна)', 'customer_address')}${field('Комментарий', 'comment')}<button>Отправить заказ</button></form>`);
+  onSubmit(d.querySelector('form'), async f => {
+    const body = Object.fromEntries(f);
+    body.product = p.id;
+    await api('/api/orders/', 'POST', body);
+    d.close();
+    toast('Заказ отправлен');
+  });
+}
+
+const ORDER_BUTTONS = {
+  new: '<div class="row"><button data-a="accept">Принять</button><button class="del" data-a="reject">Отклонить</button></div>',
+  accepted: '<div class="row"><button data-a="confirm">Продано</button><button class="del" data-a="cancel">Отменить</button></div>'
+};
+
+async function orders() {
+  const list = await all('/api/orders/mine/');
+  app.innerHTML = '<h1>Заказы</h1><div class="grid"></div>';
+  const grid = app.querySelector('.grid');
+  if (!list.length) grid.innerHTML = '<p>Заказов пока нет.</p>';
+  for (const o of list) {
+    const card = document.createElement('article');
+    card.className = 'card';
+    card.innerHTML = `<h3>№${o.id}: ${esc(o.product_name)}</h3><p>Количество: <b>${num(o.quantity)}</b><br>Цена: ${money(o.price)}<br>${esc(o.customer_name)}, <a href="tel:${esc(o.customer_phone)}">${esc(o.customer_phone)}</a>${o.customer_telegram ? '<br>Telegram: @' + esc(o.customer_telegram.replace('@', '')) : ''}<br>${esc(o.customer_address)}<br><span class="muted">${esc(o.comment)}</span></p><p><b>${esc(o.status_display)}</b></p>${ORDER_BUTTONS[o.status] || ''}`;
+    for (const b of card.querySelectorAll('button')) {
+      b.onclick = async () => {
+        if (!confirm(b.textContent + '?')) return;
+        try { await api(`/api/orders/${o.id}/${b.dataset.a}/`, 'POST'); route(); }
+        catch (e) { toast(e.message, true); }
+      };
+    }
+    grid.append(card);
+  }
+}
+
+async function telegramBlock() {
+  const t = await api('/api/telegram/');
+  const box = document.createElement('div');
+  box.className = 'card';
+  box.innerHTML = t.connected
+    ? '<h3>Telegram подключён</h3><button class="del">Отключить</button>'
+    : `<h3>Заказы в Telegram</h3><p><a href="${esc(t.link)}" target="_blank" rel="noopener">Подключить бота</a>, нажмите Start, затем обновите эту страницу.</p>`;
+  const off = box.querySelector('button');
+  if (off) off.onclick = async () => {
+    try { await api('/api/telegram/', 'DELETE'); route(); }
+    catch (e) { toast(e.message, true); }
+  };
+  app.querySelector('aside').prepend(box);
+}
+
+const pages = {catalog, login, register, products, orders, reports, profile};
 
 async function route() {
   let name = location.hash.slice(1) || 'catalog';
   if (!pages[name]) name = 'catalog';
-  if (['products', 'reports', 'profile'].includes(name) && !store.access) name = 'login';
+  if (['products', 'orders', 'reports', 'profile'].includes(name) && !store.access) name = 'login';
   const links = store.access && !['login', 'register'].includes(name)
-    ? [['catalog', 'Каталог'], ['products', 'Мои товары'], ['reports', 'Отчёты'], ['profile', 'Профиль']]
+    ? [['catalog', 'Каталог'], ['products', 'Мои товары'], ['orders', 'Заказы'], ['reports', 'Отчёты'], ['profile', 'Профиль']]
     : [];
   let nav = '';
   for (const [id, text] of links) nav += `<a href="#${id}" class="${id === name ? 'on' : ''}">${text}</a>`;

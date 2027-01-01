@@ -51,6 +51,7 @@ INSTALLED_APPS = [
     'apps.reports',
     'apps.products',
     'apps.catalog',
+    'apps.orders',
 ]
 
 MIDDLEWARE = [
@@ -172,3 +173,7 @@ if REDIS_URL:
             "LOCATION": REDIS_URL,
         }
     }
+
+
+TELEGRAM_BOT_TOKEN = config('TELEGRAM_BOT_TOKEN')
+TELEGRAM_BOT_USERNAME = config('TELEGRAM_BOT_USERNAME')
